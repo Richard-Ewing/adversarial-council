@@ -1,0 +1,35 @@
+{
+  "name": "adversarial-council",
+  "version": "1.0.0",
+  "description": "Zero-token anti-sycophancy deliberation protocol for multi-agent LLM swarms. Enforces 4-Field Seat Contracts, FLIP falsifiability, epistemic grounding tags, and <60% Jaccard echo-chamber gates.",
+  "type": "module",
+  "main": "./src/index.mjs",
+  "exports": {
+    ".": "./src/index.mjs"
+  },
+  "bin": {
+    "adversarial-council": "./bin/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/council.test.mjs",
+    "demo": "node ./bin/cli.mjs --demo"
+  },
+  "keywords": [
+    "multi-agent",
+    "llm-agents",
+    "anti-sycophancy",
+    "adversarial-deliberation",
+    "epistemic-grounding",
+    "ai-council",
+    "evals",
+    "falsifiability",
+    "careerwin"
+  ],
+  "author": "Richard Ewing <https://careerwin.ai>",
+  "license": "MIT",
+  "homepage": "https://careerwin.ai",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Richard-Ewing/adversarial-council.git"
+  }
+}
