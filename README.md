@@ -1,5 +1,6 @@
 # adversarial-council
 
+[![CI](https://github.com/Richard-Ewing/adversarial-council/actions/workflows/ci.yml/badge.svg)](https://github.com/Richard-Ewing/adversarial-council/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981.svg)](./LICENSE)
 [![Zero LLM Tokens](https://img.shields.io/badge/Audit%20Latency-2ms%20(0%20Tokens)-2563eb.svg)](./src/index.mjs)
 [![Node.js](https://img.shields.io/badge/Node.js-20%2B-0f172a.svg)](https://nodejs.org)
