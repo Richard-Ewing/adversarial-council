@@ -29,13 +29,19 @@ Adding a 5th "LLM-as-a-Judge" slows the turn down, doubles token spend, and stil
 ## Try the Before vs. After Demo in 10 Seconds (Zero API Keys)
 
 ```bash
-npx adversarial-council --demo
+# Run directly from GitHub (Node 20+, zero install)
+npx --yes github:Richard-Ewing/adversarial-council --demo
+
+# Or clone and run locally
+git clone https://github.com/Richard-Ewing/adversarial-council.git
+cd adversarial-council
+node ./bin/cli.mjs --demo
 ```
 
-Or drop into any Node 20+ / TypeScript agent orchestrator:
+Or import directly into any Node 20+ / TypeScript agent orchestrator:
 
 ```js
-import { auditCouncilDeliberation, validateDecisiveRuling } from 'adversarial-council';
+import { auditCouncilDeliberation, validateDecisiveRuling } from './src/index.mjs';
 
 const audit = auditCouncilDeliberation({
   seats: [
@@ -60,7 +66,9 @@ console.log(audit.passed, audit.maxJaccardSimilarity, audit.violations);
 
 ---
 
-## Agent-Readable Spec & Origin
+## Scope, Limitations & Origin
 
+- **What this package does:** Deterministic lexical and structural checks (`src/index.mjs`, ~2ms, 0 LLM calls, verified in `test/council.test.mjs`). It catches identical-prose parroting, ungrounded unanimous votes, missing `FLIP:` conditions, and vague hedge rulings.
+- **What it does not do:** It does not call an LLM or verify external factual truth on its own; pair it with your own tool-verified citations.
 - AI coding agents can read [`llms.txt`](./llms.txt) for exact contract fields and audit exports.
-- Extracted from the production 4-seat hiring committee engine powering [CareerWin.ai](https://careerwin.ai). MIT licensed. See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
+- Extracted from the 4-seat hiring panel audit powering [CareerWin.ai](https://careerwin.ai). MIT licensed. See [CONTRIBUTING.md](./CONTRIBUTING.md) and [SECURITY.md](./SECURITY.md).
