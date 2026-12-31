@@ -1,0 +1,11 @@
+# adversarial-council (Agent-Readable Manifest)
+
+> 2ms zero-token deterministic anti-sycophancy auditor for multi-agent LLM swarms (Claude Code, LangGraph, CrewAI, AutoGen).
+
+## Quick Commands
+- Run Before/After demo: `npx adversarial-council --demo`
+- Run unit tests: `npm test`
+
+## Exports (`src/index.mjs`)
+- `auditCouncilDeliberation(payload)`: Enforces `<60%` pairwise Jaccard lexical overlap, mandatory `FLIP:` falsifiability triggers per seat, `[ANCHORED]` evidence requirements (blocking Consensus-on-Speculation), and anti-hedge ruling validation.
+- `validateDecisiveRuling(text)`: Enforces explicit 3-Form Decisive Ruling contracts without wishy-washy hedges.
