@@ -1,11 +1,23 @@
-# adversarial-council (Agent-Readable Manifest)
+# adversarial-council (v1.1.0)
+> Zero-token anti-sycophancy and on-disk file:line evidence gate for multi-agent LLM councils.
 
-> 2ms zero-token deterministic anti-sycophancy auditor for multi-agent LLM swarms (Claude Code, LangGraph, CrewAI, AutoGen).
+## Exports (src/index.mjs)
+- `auditCouncilDeliberation({ seats, ruling, tripwires?, dissent?, similarityThreshold?, repoRoot?, requireFileCitation? })`
+- `verifyAnchoredCitations(seats, { repoRoot, requireFileCitation? })`
+- `extractFileLineCitations(text)`
+- `validateSeatContract(seat)`
+- `validateDecisiveRuling(ruling)`
+- `computeJaccardSimilarity(a, b)`
+- `tokenizeForSimilarity(text)`
+- `EPISTEMIC_TAGS`
 
-## Quick Commands
-- Run Before/After demo: `npx adversarial-council --demo`
-- Run unit tests: `npm test`
+## CLI (bin/cli.mjs)
+- `node ./bin/cli.mjs --demo` (runs 3 scenarios: echo-chamber block, fabricated file:line block, verified pass)
+- `node ./bin/cli.mjs <payload.json> --repo <path> --require-citations` (exits 0 on pass, 1 on violations)
 
-## Exports (`src/index.mjs`)
-- `auditCouncilDeliberation(payload)`: Enforces `<60%` pairwise Jaccard lexical overlap, mandatory `FLIP:` falsifiability triggers per seat, `[ANCHORED]` evidence requirements (blocking Consensus-on-Speculation), and anti-hedge ruling validation.
-- `validateDecisiveRuling(text)`: Enforces explicit 3-Form Decisive Ruling contracts without wishy-washy hedges.
+## Verification Rules
+- Blocks `[FABRICATED EVIDENCE FILE]` when a cited file does not exist inside `repoRoot`.
+- Blocks `[FABRICATED EVIDENCE LINE]` when a cited line number exceeds actual file line count.
+- Blocks `[PATH TRAVERSAL BLOCKED]` when a cited path escapes `repoRoot`.
+- Blocks `[UNVERIFIABLE ANCHOR]` when `requireFileCitation: true` and an `[ANCHORED]` seat omits a `file:line` reference.
+- Blocks `[ECHO-CHAMBER DETECTED]` (>60% pairwise Jaccard overlap) and `[CONSENSUS ON SPECULATION WARNING]`.

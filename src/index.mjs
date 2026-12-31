@@ -1,11 +1,14 @@
 /**
  * adversarial-council
- * Zero-token anti-sycophancy deliberation protocol & epistemic auditor for multi-agent LLM systems.
+ * Zero-token anti-sycophancy deliberation protocol & deterministic evidence auditor
+ * for multi-agent LLM systems.
  *
- * Extracted from the Behind-Closed-Doors 4-Seat Hiring Committee & ADR-0025 Council Engine
- * powering CareerWin (https://careerwin.ai).
+ * Verifies 4-field seat contracts, Jaccard echo-chamber caps, 3-form decisive rulings,
+ * and on-disk file:line citation existence inside a target repository.
  * License: MIT
  */
+import fs from 'node:fs';
+import path from 'node:path';
 
 export const EPISTEMIC_TAGS = Object.freeze(['ANCHORED', 'INFERRED', 'SPECULATIVE']);
 
@@ -46,6 +49,135 @@ export function computeJaccardSimilarity(a = '', b = '') {
   }
   const union = setA.size + setB.size - intersection;
   return union === 0 ? 0 : Number((intersection / union).toFixed(4));
+}
+
+/**
+ * Extracts repository file:line (or file:start-end) citations from seat text.
+ * Ignores URLs (http://, https://) and plain timestamps.
+ *
+ * @param {string} text
+ * @returns {Array<{ file: string, line: number, endLine: number|null, raw: string }>}
+ */
+export function extractFileLineCitations(text = '') {
+  const cleaned = String(text || '').replace(/https?:\/\/\S+/gi, ' ');
+  const regex = /(?:^|[\s([`'".,;])((?:\.\.\/|\.\/)?[A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)*\.[A-Za-z0-9]{1,8}):(\d+)(?:-(\d+))?(?=$|[\s)\],.;'"`])/g;
+  const citations = [];
+  const seen = new Set();
+  let match;
+  while ((match = regex.exec(cleaned)) !== null) {
+    const file = match[1];
+    const line = Number.parseInt(match[2], 10);
+    const endLine = match[3] ? Number.parseInt(match[3], 10) : null;
+    if (!Number.isFinite(line)) continue;
+    const raw = endLine !== null ? `${file}:${line}-${endLine}` : `${file}:${line}`;
+    if (seen.has(raw)) continue;
+    seen.add(raw);
+    citations.push({ file, line, endLine, raw });
+  }
+  return citations;
+}
+
+/**
+ * Deterministically verifies that every file:line citation referenced by agent seats
+ * physically exists inside repoRoot and falls within actual line bounds.
+ * Enforces strict path-traversal containment inside repoRoot.
+ *
+ * @param {Array<object>} seats
+ * @param {{ repoRoot: string, requireFileCitation?: boolean }} options
+ */
+export function verifyAnchoredCitations(seats = [], options = {}) {
+  const repoRoot = options.repoRoot ? path.resolve(String(options.repoRoot)) : '';
+  const requireFileCitation = Boolean(options.requireFileCitation);
+  const errors = [];
+  const verifiedCitations = [];
+  let checkedCount = 0;
+
+  if (!repoRoot) {
+    return {
+      valid: true,
+      checkedCount: 0,
+      verifiedCount: 0,
+      verifiedCitations: [],
+      errors: [],
+    };
+  }
+
+  const lineCountCache = new Map();
+
+  for (const seat of Array.isArray(seats) ? seats : []) {
+    const seatId = String(seat.id || seat.role || 'unknown_seat');
+    const combined = `${seat.position || ''} ${seat.reasoning || ''}`;
+    const hasAnchoredTag = /\[ANCHORED\]/i.test(combined);
+    const citations = extractFileLineCitations(combined);
+
+    if (requireFileCitation && hasAnchoredTag && citations.length === 0) {
+      errors.push(
+        `[UNVERIFIABLE ANCHOR] Seat "${seatId}" uses [ANCHORED] without any verifiable file:line citation.`
+      );
+      continue;
+    }
+
+    for (const cite of citations) {
+      checkedCount += 1;
+      const absPath = path.resolve(repoRoot, cite.file);
+      const rel = path.relative(repoRoot, absPath);
+
+      if (rel.startsWith('..') || path.isAbsolute(rel)) {
+        errors.push(
+          `[PATH TRAVERSAL BLOCKED] Seat "${seatId}" cited path outside repoRoot: "${cite.raw}".`
+        );
+        continue;
+      }
+
+      let isRegularFile = false;
+      try {
+        isRegularFile = fs.existsSync(absPath) && fs.statSync(absPath).isFile();
+      } catch {
+        isRegularFile = false;
+      }
+
+      if (!isRegularFile) {
+        errors.push(
+          `[FABRICATED EVIDENCE FILE] Seat "${seatId}" cited "${cite.raw}", which does not exist in repoRoot.`
+        );
+        continue;
+      }
+
+      let totalLines = lineCountCache.get(absPath);
+      if (totalLines === undefined) {
+        const content = fs.readFileSync(absPath, 'utf8');
+        totalLines = content.length === 0 ? 0 : content.split(/\r?\n/).length;
+        lineCountCache.set(absPath, totalLines);
+      }
+
+      if (
+        cite.line < 1 ||
+        cite.line > totalLines ||
+        (cite.endLine !== null && (cite.endLine < cite.line || cite.endLine > totalLines))
+      ) {
+        errors.push(
+          `[FABRICATED EVIDENCE LINE] Seat "${seatId}" cited "${cite.raw}", but "${cite.file}" only has ${totalLines} lines.`
+        );
+        continue;
+      }
+
+      verifiedCitations.push({
+        seatId,
+        file: cite.file,
+        line: cite.line,
+        endLine: cite.endLine,
+        totalLines,
+      });
+    }
+  }
+
+  return {
+    valid: errors.length === 0,
+    checkedCount,
+    verifiedCount: verifiedCitations.length,
+    verifiedCitations,
+    errors,
+  };
 }
 
 /**
@@ -128,7 +260,8 @@ export function validateDecisiveRuling(ruling = '') {
 }
 
 /**
- * Runs the full zero-token Adversarial Council Audit across all seats and the synthesis verdict.
+ * Runs the full zero-token Adversarial Council Audit across all seats,
+ * the synthesis verdict, and optional on-disk file:line evidence verification.
  *
  * @param {object} payload
  * @param {Array<object>} payload.seats - Array of 4-field seat objects
@@ -136,6 +269,8 @@ export function validateDecisiveRuling(ruling = '') {
  * @param {Array<string>} [payload.tripwires] - Dated/measurable pre-mortem tripwires
  * @param {string} [payload.dissent] - Carried minority dissent on record
  * @param {number} [payload.similarityThreshold=0.6] - Max allowed pairwise Jaccard similarity
+ * @param {string} [payload.repoRoot] - Optional repo root to verify file:line citations on disk
+ * @param {boolean} [payload.requireFileCitation=false] - Require every [ANCHORED] seat to cite a real file:line
  */
 export function auditCouncilDeliberation(payload = {}) {
   const seats = Array.isArray(payload.seats) ? payload.seats : [];
@@ -183,6 +318,18 @@ export function auditCouncilDeliberation(payload = {}) {
     );
   }
 
+  // Optional on-disk file:line evidence verification
+  let evidenceVerification = null;
+  if (payload.repoRoot) {
+    evidenceVerification = verifyAnchoredCitations(seats, {
+      repoRoot: payload.repoRoot,
+      requireFileCitation: Boolean(payload.requireFileCitation),
+    });
+    if (!evidenceVerification.valid) {
+      errors.push(...evidenceVerification.errors);
+    }
+  }
+
   const rulingCheck = validateDecisiveRuling(payload.ruling);
   if (!rulingCheck.valid) {
     errors.push(rulingCheck.reason);
@@ -200,6 +347,7 @@ export function auditCouncilDeliberation(payload = {}) {
     maxPairwiseSimilarity,
     rulingForm: rulingCheck.form,
     pairwiseScores,
+    evidenceVerification,
     errors,
     warnings,
   };
